@@ -15,8 +15,51 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
+    const { q, clasificacion, nivelRiesgo } = req.query
+
+    const where: any = {
+      deletedAt: null,
+    }
+
+    if (clasificacion && String(clasificacion) !== 'TODOS') {
+      where.clasificacion = {
+        equals: String(clasificacion),
+        mode: 'insensitive',
+      }
+    }
+
+    if (q && String(q).trim()) {
+      const queryStr = String(q).trim()
+      where.OR = [
+        { descripcion: { contains: queryStr, mode: 'insensitive' } },
+        { codigo: { contains: queryStr, mode: 'insensitive' } },
+        { clasificacion: { contains: queryStr, mode: 'insensitive' } },
+        { efectosPosibles: { contains: queryStr, mode: 'insensitive' } },
+        { controlFuente: { contains: queryStr, mode: 'insensitive' } },
+        { controlMedio: { contains: queryStr, mode: 'insensitive' } },
+        { controlIndividuo: { contains: queryStr, mode: 'insensitive' } },
+      ]
+    }
+
+    // Filter by GTC 45 Risk Level if requested
+    if (nivelRiesgo && String(nivelRiesgo) !== 'TODOS') {
+      const nrFilter = String(nivelRiesgo).toUpperCase()
+      if (nrFilter === 'MUY_ALTO' || nrFilter === 'I') {
+        where.nivelRiesgo = { gt: 500 }
+      } else if (nrFilter === 'ALTO' || nrFilter === 'II') {
+        where.nivelRiesgo = { gt: 120, lte: 500 }
+      } else if (nrFilter === 'MEDIO' || nrFilter === 'III') {
+        where.nivelRiesgo = { gt: 20, lte: 120 }
+      } else if (nrFilter === 'BAJO' || nrFilter === 'IV') {
+        where.OR = [
+          { nivelRiesgo: { lte: 20 } },
+          { nivelRiesgo: null },
+        ]
+      }
+    }
+
     const peligros = await prisma.peligroCatalogo.findMany({
-      where: { deletedAt: null },
+      where,
       include: {
         planesAccion: {
           where: { deletedAt: null },
@@ -104,6 +147,68 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       })
     })
 
+    // Sheet 2: Planes de Acción vinculados (si existen)
+    const allPlanes: any[] = []
+    peligros.forEach((p: any) => {
+      if (p.planesAccion && p.planesAccion.length > 0) {
+        p.planesAccion.forEach((plan: any) => {
+          allPlanes.push({
+            ...plan,
+            codigoPeligro: p.codigo || '—',
+            clasificacionPeligro: p.clasificacion,
+            descripcionPeligro: p.descripcion,
+          })
+        })
+      }
+    })
+
+    if (allPlanes.length > 0) {
+      const sheetPlanes = workbook.addWorksheet('Planes de Acción', {
+        views: [{ state: 'frozen', ySplit: 1 }],
+      })
+      sheetPlanes.columns = [
+        { header: 'CÓDIGO PELIGRO', key: 'codigoPeligro', width: 16 },
+        { header: 'CLASIFICACIÓN', key: 'clasificacionPeligro', width: 22 },
+        { header: 'DESCRIPCIÓN PELIGRO', key: 'descripcionPeligro', width: 35 },
+        { header: '¿QUÉ? (ACCIÓN REQUERIDA)', key: 'que', width: 35 },
+        { header: '¿POR QUÉ? (JUSTIFICACIÓN)', key: 'porQue', width: 30 },
+        { header: '¿DÓNDE? (LUGAR/ÁREA)', key: 'donde', width: 24 },
+        { header: '¿QUIÉN? (RESPONSABLE)', key: 'quien', width: 25 },
+        { header: 'FECHA INICIO', key: 'cuandoInicio', width: 16 },
+        { header: 'FECHA FIN', key: 'cuandoFin', width: 16 },
+        { header: '¿CÓMO? (MÉTODO)', key: 'como', width: 30 },
+        { header: '¿CUÁNTO? (PRESUPUESTO)', key: 'cuanto', width: 22 },
+        { header: 'ESTADO', key: 'estado', width: 16 },
+      ]
+
+      const headerRow2 = sheetPlanes.getRow(1)
+      headerRow2.height = 28
+      headerRow2.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }
+      headerRow2.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF1F7D3E' },
+      }
+      headerRow2.alignment = { vertical: 'middle', horizontal: 'center' }
+
+      allPlanes.forEach((plan) => {
+        sheetPlanes.addRow({
+          codigoPeligro: plan.codigoPeligro,
+          clasificacionPeligro: plan.clasificacionPeligro,
+          descripcionPeligro: plan.descripcionPeligro,
+          que: plan.que || '',
+          porQue: plan.porQue || '',
+          donde: plan.donde || '',
+          quien: plan.quien || '',
+          cuandoInicio: plan.cuandoInicio ? new Date(plan.cuandoInicio).toISOString().split('T')[0] : '',
+          cuandoFin: plan.cuandoFin ? new Date(plan.cuandoFin).toISOString().split('T')[0] : '',
+          como: plan.como || '',
+          cuanto: plan.cuanto || '',
+          estado: plan.estado || 'PENDIENTE',
+        })
+      })
+    }
+
     const buffer = await workbook.xlsx.writeBuffer()
 
     res.setHeader(
@@ -114,7 +219,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       'Content-Disposition',
       `attachment; filename="Catalogo_Peligros_SST_${new Date().toISOString().split('T')[0]}.xlsx"`
     )
-    return res.status(200).send(buffer)
+    return res.status(200).send(Buffer.from(buffer))
   } catch (error: any) {
     console.error('Error GET /api/peligros/export:', error)
     return res.status(500).json({

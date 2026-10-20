@@ -35,10 +35,36 @@ export function ImportPeligrosModal({
   const [parsedRows, setParsedRows] = useState<any[]>([])
   const [mode, setMode] = useState<'merge' | 'replace'>('merge')
 
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false)
+
   if (!open) return null
 
-  const handleDownloadTemplate = () => {
-    window.location.href = '/api/peligros/template'
+  const handleDownloadTemplate = async () => {
+    try {
+      setDownloadingTemplate(true)
+      const res = await apiFetch('/api/peligros/template')
+      if (!res.ok) {
+        throw new Error('Error al descargar la plantilla')
+      }
+      const blob = await res.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'Plantilla_Catalogo_Peligros_SST.xlsx'
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+    } catch (err: any) {
+      console.error('Error al descargar plantilla:', err)
+      toast({
+        title: 'Error al descargar plantilla',
+        description: err?.message || 'No se pudo descargar la plantilla.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDownloadingTemplate(false)
+    }
   }
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -53,7 +79,7 @@ export function ImportPeligrosModal({
       const formData = new FormData()
       formData.append('file', selected)
 
-      const res = await fetch('/api/peligros/import/preview', {
+      const res = await apiFetch('/api/peligros/import/preview', {
         method: 'POST',
         body: formData,
       })
@@ -184,10 +210,15 @@ export function ImportPeligrosModal({
             <button
               type="button"
               onClick={handleDownloadTemplate}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#e0f0fe] text-[#0369a1] border border-[#bae0fd] text-xs font-black transition-colors shadow-2xs shrink-0 cursor-pointer"
+              disabled={downloadingTemplate}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#e0f0fe] text-[#0369a1] border border-[#bae0fd] text-xs font-black transition-colors shadow-2xs shrink-0 cursor-pointer disabled:opacity-50"
             >
-              <Download className="size-3.5" />
-              <span>Descargar Plantilla (.xlsx)</span>
+              {downloadingTemplate ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Download className="size-3.5" />
+              )}
+              <span>{downloadingTemplate ? 'Descargando...' : 'Descargar Plantilla (.xlsx)'}</span>
             </button>
           </div>
 

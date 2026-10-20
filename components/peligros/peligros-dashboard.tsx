@@ -51,6 +51,7 @@ export function PeligrosDashboard() {
 
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('')
@@ -200,8 +201,48 @@ export function PeligrosDashboard() {
     }
   }
 
-  const handleExportExcel = () => {
-    window.location.href = '/api/peligros/export'
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true)
+      const params = new URLSearchParams()
+      if (searchTerm.trim()) params.append('q', searchTerm.trim())
+      if (selectedClasificacion !== 'TODOS') params.append('clasificacion', selectedClasificacion)
+      if (selectedNivelRiesgo !== 'TODOS') params.append('nivelRiesgo', selectedNivelRiesgo)
+
+      const queryString = params.toString()
+      const url = queryString ? `/api/peligros/export?${queryString}` : '/api/peligros/export'
+      const response = await apiFetch(url)
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.error || `Error al exportar: ${response.statusText}`)
+      }
+
+      const blob = await response.blob()
+      const downloadUrl = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = downloadUrl
+      const dateStr = new Date().toISOString().split('T')[0]
+      a.download = `Catalogo_Peligros_SST_${dateStr}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(downloadUrl)
+      document.body.removeChild(a)
+
+      toast({
+        title: 'Exportación exitosa',
+        description: 'El catálogo de peligros ha sido descargado en formato Excel.',
+      })
+    } catch (err: any) {
+      console.error('Error al exportar catálogo:', err)
+      toast({
+        title: 'Error al exportar',
+        description: err?.message || 'No fue posible exportar el catálogo a Excel.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -261,10 +302,15 @@ export function PeligrosDashboard() {
               <button
                 type="button"
                 onClick={handleExportExcel}
-                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#dfe9e2] bg-white hover:bg-[#f0f5f1] text-[#163522] text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                disabled={exporting}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#dfe9e2] bg-white hover:bg-[#f0f5f1] text-[#163522] text-xs font-bold transition-all shadow-2xs cursor-pointer disabled:opacity-50"
               >
-                <Download className="size-3.5 text-[#1F7D3E]" />
-                <span>Exportar</span>
+                {exporting ? (
+                  <Loader2 className="size-3.5 animate-spin text-[#1F7D3E]" />
+                ) : (
+                  <Download className="size-3.5 text-[#1F7D3E]" />
+                )}
+                <span>{exporting ? 'Exportando...' : 'Exportar'}</span>
               </button>
 
               <button
