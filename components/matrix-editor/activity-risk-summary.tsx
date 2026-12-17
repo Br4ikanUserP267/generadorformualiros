@@ -300,7 +300,7 @@ function RiskBreakdownList({
   ]
 
   return (
-    <div className="space-y-2 w-full sm:w-40 text-xs">
+    <div className="space-y-2 w-full @[400px]:w-40 @[400px]:shrink-0 text-xs">
       {items.map((item) => {
         const isHovered = hoveredKey === item.key
         const percent = totalCount > 0 ? (item.raw / totalCount) * 100 : 0
@@ -453,9 +453,9 @@ export const ActivityRiskSummary = React.memo(function ActivityRiskSummary({ pel
         </h3>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-5 min-w-0">
         {/* CARD 1: Riesgo inherente */}
-        <div className="animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-both rounded-2xl border border-[#dfe9e2] bg-white p-5 shadow-2xs flex flex-col justify-between space-y-4 hover:border-[#cbdad0] hover:shadow-xs transition-all">
+        <div className="@container min-w-0 animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-both rounded-2xl border border-[#dfe9e2] bg-white p-5 shadow-2xs flex flex-col justify-between space-y-4 hover:border-[#cbdad0] hover:shadow-xs transition-all">
           <div>
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-black text-[#163522] uppercase tracking-wider flex items-center gap-1.5">
@@ -468,7 +468,7 @@ export const ActivityRiskSummary = React.memo(function ActivityRiskSummary({ pel
             </div>
 
             {/* Donut + Breakdown */}
-            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-4 pt-3">
+            <div className="flex flex-col @[400px]:flex-row items-center justify-center @[400px]:justify-between gap-4 pt-3">
               <AnimatedDonutChart
                 counts={inherentCounts}
                 totalCount={totalHazards}
@@ -493,7 +493,7 @@ export const ActivityRiskSummary = React.memo(function ActivityRiskSummary({ pel
         </div>
 
         {/* CARD 2: Impacto de la intervención */}
-        <div className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both rounded-2xl border border-[#dfe9e2] bg-[linear-gradient(180deg,#ffffff_0%,#f8faf9_100%)] p-5 shadow-2xs flex flex-col justify-between space-y-4 hover:border-[#cbdad0] hover:shadow-xs transition-all">
+        <div className="min-w-0 animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both rounded-2xl border border-[#dfe9e2] bg-[linear-gradient(180deg,#ffffff_0%,#f8faf9_100%)] p-5 shadow-2xs flex flex-col justify-between space-y-4 hover:border-[#cbdad0] hover:shadow-xs transition-all">
           <div>
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-black text-[#163522] uppercase tracking-wider flex items-center gap-1.5">
@@ -556,7 +556,7 @@ export const ActivityRiskSummary = React.memo(function ActivityRiskSummary({ pel
         </div>
 
         {/* CARD 3: Riesgo residual (ONLY INTERVENED RISKS) */}
-        <div className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-200 fill-mode-both rounded-2xl border border-[#dfe9e2] bg-white p-5 shadow-2xs flex flex-col justify-between space-y-4 hover:border-[#cbdad0] hover:shadow-xs transition-all">
+        <div className="@container min-w-0 animate-in fade-in slide-in-from-bottom-2 duration-500 delay-200 fill-mode-both rounded-2xl border border-[#dfe9e2] bg-white p-5 shadow-2xs flex flex-col justify-between space-y-4 hover:border-[#cbdad0] hover:shadow-xs transition-all">
           <div>
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-black text-[#163522] uppercase tracking-wider flex items-center gap-1.5">
@@ -583,7 +583,7 @@ export const ActivityRiskSummary = React.memo(function ActivityRiskSummary({ pel
               </div>
             ) : (
               /* Donut + Breakdown of ONLY intervened risks */
-              <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-4 pt-3 animate-in fade-in duration-300">
+              <div className="flex flex-col @[400px]:flex-row items-center justify-center @[400px]:justify-between gap-4 pt-3 animate-in fade-in duration-300">
                 <AnimatedDonutChart
                   counts={residualCounts}
                   totalCount={intervenedCount}
