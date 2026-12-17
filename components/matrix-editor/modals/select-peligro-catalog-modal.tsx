@@ -15,6 +15,8 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  ChevronsUpDown,
+  Filter,
 } from 'lucide-react'
 import {
   CLASIFICACIONES_RIESGO,
@@ -26,6 +28,7 @@ import {
 import { apiFetch } from '@/lib/utils'
 import { PeligroPreviewModal } from '@/components/peligros/peligro-preview-modal'
 import { ClasificacionFilterDropdown } from '@/components/peligros/clasificacion-filter-dropdown'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 interface SelectPeligroCatalogModalProps {
   open: boolean
@@ -40,6 +43,9 @@ export function SelectPeligroCatalogModal({
 }: SelectPeligroCatalogModalProps) {
   const [catalog, setCatalog] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [levelMenuOpen, setLevelMenuOpen] = useState(false)
+  const [pageSizeMenuOpen, setPageSizeMenuOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedClasificacion, setSelectedClasificacion] = useState('TODOS')
   const [selectedNivelRiesgo, setSelectedNivelRiesgo] = useState('TODOS')
@@ -77,18 +83,26 @@ export function SelectPeligroCatalogModal({
 
   const fetchCatalog = async () => {
     setLoading(true)
+    setLoadError(false)
     try {
-      const res = await apiFetch('/api/peligros?limit=500')
-      if (res.ok) {
-        const data = await res.json()
-        setCatalog(data.items || [])
-      }
+      const res = await apiFetch('/api/peligros')
+      if (!res.ok) throw new Error(`Catalogue request failed (${res.status})`)
+      const data = await res.json()
+      if (!Array.isArray(data.items)) throw new Error('Invalid catalogue response')
+      setCatalog(data.items)
     } catch (err) {
       console.error('Error fetching catalog for modal:', err)
+      setCatalog([])
+      setLoadError(true)
     } finally {
       setLoading(false)
     }
   }
+
+  // Hooks must run in the same order whether the modal is open or closed.
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, selectedClasificacion, selectedNivelRiesgo])
 
   if (!open) return null
 
@@ -98,7 +112,10 @@ export function SelectPeligroCatalogModal({
       (item.descripcion || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (item.codigo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (item.efectosPosibles || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (item.clasificacion || '').toLowerCase().includes(searchTerm.toLowerCase())
+      (item.clasificacion || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.controlFuente || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.controlMedio || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.controlIndividuo || '').toLowerCase().includes(searchTerm.toLowerCase())
 
     const matchesClasif =
       selectedClasificacion === 'TODOS' ||
@@ -115,11 +132,6 @@ export function SelectPeligroCatalogModal({
 
     return matchesSearch && matchesClasif && matchesRisk
   })
-
-  // Reset page when filters change
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [searchTerm, selectedClasificacion, selectedNivelRiesgo])
 
   const totalItems = filteredItems.length
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
@@ -199,17 +211,22 @@ export function SelectPeligroCatalogModal({
                   />
                 </div>
 
-                <select
-                  value={selectedNivelRiesgo}
-                  onChange={(e) => setSelectedNivelRiesgo(e.target.value)}
-                  className="text-xs font-bold text-[#163522] rounded-xl border border-[#dfe9e2] bg-white px-3 py-2.5 focus:border-[#1F7D3E] focus:outline-none cursor-pointer flex-1 sm:flex-none"
-                >
-                  <option value="TODOS">Todos los niveles</option>
-                  <option value="MUY_ALTO">Nivel I (Muy Alto)</option>
-                  <option value="ALTO">Nivel II (Alto)</option>
-                  <option value="MEDIO">Nivel III (Medio)</option>
-                  <option value="BAJO">Nivel IV (Bajo)</option>
-                </select>
+                <Popover open={levelMenuOpen} onOpenChange={setLevelMenuOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" className="flex flex-1 sm:flex-none items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-[#dfe9e2] bg-white hover:bg-[#fafcfa] text-xs font-bold text-[#4e6355] shadow-2xs">
+                      <Filter className="size-3.5 text-[#1F7D3E]" />
+                      <span>{({ TODOS: 'Todos los niveles', MUY_ALTO: 'Nivel I (Muy Alto)', ALTO: 'Nivel II (Alto)', MEDIO: 'Nivel III (Medio)', BAJO: 'Nivel IV (Bajo)' } as Record<string, string>)[selectedNivelRiesgo]}</span>
+                      <ChevronsUpDown className="size-3.5 text-[#7a9182]" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="z-[10030] w-56 rounded-2xl border-[#dfe9e2] p-2 shadow-2xl">
+                    {Object.entries({ TODOS: 'Todos los niveles', MUY_ALTO: 'Nivel I (Muy Alto)', ALTO: 'Nivel II (Alto)', MEDIO: 'Nivel III (Medio)', BAJO: 'Nivel IV (Bajo)' }).map(([value, label]) => (
+                      <button key={value} type="button" onClick={() => { setSelectedNivelRiesgo(value); setLevelMenuOpen(false) }} className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-left ${selectedNivelRiesgo === value ? 'bg-[#1F7D3E] text-white' : 'text-[#163522] hover:bg-[#f4f8f5]'}`}>
+                        <span>{label}</span>{selectedNivelRiesgo === value && <Check className="size-3.5" />}
+                      </button>
+                    ))}
+                  </PopoverContent>
+                </Popover>
               </div>
             </div>
           </div>
@@ -220,6 +237,12 @@ export function SelectPeligroCatalogModal({
               <div className="py-20 flex flex-col items-center justify-center space-y-3">
                 <Loader2 className="size-8 animate-spin text-[#1F7D3E]" />
                 <p className="text-xs font-bold text-[#7a9182]">Cargando catálogo...</p>
+              </div>
+            ) : loadError ? (
+              <div className="py-16 text-center space-y-3" role="alert">
+                <div className="text-sm font-black text-[#163522]">No se pudo cargar el catálogo de peligros</div>
+                <p className="text-xs text-[#7a9182]">Verifica la conexión e intenta nuevamente.</p>
+                <button type="button" onClick={fetchCatalog} className="px-4 py-2 rounded-xl bg-[#1F7D3E] text-white text-xs font-bold">Reintentar</button>
               </div>
             ) : filteredItems.length === 0 ? (
               <div className="py-16 text-center space-y-3">
@@ -376,18 +399,22 @@ export function SelectPeligroCatalogModal({
 
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-[#5e6b62]">Mostrar:</span>
-                <select
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value))
-                    setCurrentPage(1)
-                  }}
-                  className="py-1 px-2 rounded-lg text-xs font-bold text-[#163522] bg-white border border-[#d1e2d6] focus:outline-none cursor-pointer"
-                >
-                  <option value={10}>10 por pág.</option>
-                  <option value={20}>20 por pág.</option>
-                  <option value={50}>50 por pág.</option>
-                </select>
+                <Popover open={pageSizeMenuOpen} onOpenChange={setPageSizeMenuOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" aria-label="Peligros por página" className="flex items-center gap-2 rounded-xl border border-[#dfe9e2] bg-white px-3 py-2 text-xs font-bold text-[#163522] shadow-2xs transition-colors hover:border-[#b8cfc1] hover:bg-[#fafcfa]">
+                      <span>{pageSize} por pág.</span>
+                      <ChevronsUpDown className="size-3.5 text-[#7a9182]" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" side="top" className="z-[10030] w-40 rounded-2xl border-[#dfe9e2] p-2 shadow-2xl">
+                    {[10, 20, 50].map((size) => (
+                      <button key={size} type="button" onClick={() => { setPageSize(size); setCurrentPage(1); setPageSizeMenuOpen(false) }} className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold transition-colors ${pageSize === size ? 'bg-[#1F7D3E] text-white' : 'text-[#163522] hover:bg-[#f4f8f5]'}`}>
+                        <span>{size} por pág.</span>
+                        {pageSize === size && <Check className="size-3.5" />}
+                      </button>
+                    ))}
+                  </PopoverContent>
+                </Popover>
               </div>
             </div>
           )}
